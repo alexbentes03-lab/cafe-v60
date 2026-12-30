@@ -186,6 +186,14 @@ function level(R,e){
 }
 // segundos a deitar em cada passo, a uns 6 g por segundo
 const dur=(R,i)=>i?lim((R.st[i].w-R.st[i-1].w)/6,8,30):12;
+// ecrã ligado enquanto o tempo corre
+let lock=null;
+async function awake(){
+ const on=!!s.start&&!s.done;
+ try{window.CafeApp?.awake(on)}catch{}
+ try{if(on&&!lock&&!document.hidden){lock=true;const l=await navigator.wakeLock.request('screen');lock=l;l.onrelease=()=>{lock=null};if(!s.start||s.done)l.release()}else if(!on&&lock?.release)lock.release()}catch{lock=null}
+}
+document.addEventListener('visibilitychange',awake);
 function draw(){
  const R=recipe(),c=C[s.c],on=!!s.start&&!s.done,m=s.mem[s.c],ml=R.w-2*s.g,p=Math.max(1,Math.round(ml/230)),A=$('app').classList;
  A.toggle('end',!!s.done);A.toggle('on',on);if(!on)A.remove('pour');
@@ -210,7 +218,7 @@ function draw(){
   for(const b of $('taste').children)b.setAttribute('aria-pressed',s.taste===b.dataset.t);
   $('adv').textContent=s.taste?s.taste==='bom'?T.bom[3]:'Na próxima: '+advice(R):'';
  }
- last=stepAt(R,el());tick();
+ last=stepAt(R,el());tick();awake();
 }
 function tick(){
  const R=recipe(),e=el();level(R,e);if(!s.start)return;
@@ -258,7 +266,7 @@ $('g').onkeydown=e=>{if(e.key==='Enter')$('g').blur()};
 $('go').onclick=()=>{
  if(s.done){remember();s.start=s.done=0;s.taste=null}
  else if(s.start){s.done=Math.max(1,(Date.now()-s.start)/1000);s.base=s.off[s.c]||0;s.baseR=s.rat[s.c]||0;s.taste=null;$('note').value=''}
- else{s.start=Date.now();try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}
+ else{s.start=Date.now();try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}}
  save();draw();scrollTo(0,0);
 };
 $('stop').onclick=()=>{s.start=0;save();draw()};
